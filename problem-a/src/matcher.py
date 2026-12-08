@@ -1,6 +1,7 @@
 """Offline single-core entity resolution pipeline for Problem A."""
 from __future__ import annotations
 
+from collections import Counter
 import csv
 import sys
 import time
@@ -44,6 +45,11 @@ def match_registers(path_a: Path, path_b: Path, out_path: Path) -> tuple[int, fl
     aux_b = build_aux(recs_b, idf, n_docs)
     blocker = CandidateBlocker(recs_b, df_b)
 
+    ref_freq_a = Counter(r.ref for r in recs_a if r.ref)
+    ref_freq_b = Counter(r.ref for r in recs_b if r.ref)
+    street_freq_a = Counter(r.street_norm for r in recs_a if r.street_norm)
+    street_freq_b = Counter(r.street_norm for r in recs_b if r.street_norm)
+
     matches: list[tuple[str, str]] = []
     seen_pairs: set[tuple[str, str]] = set()
 
@@ -54,6 +60,8 @@ def match_registers(path_a: Path, path_b: Path, out_path: Path) -> tuple[int, fl
 
         aa = aux_a[a.idx]
         a_has_name = bool(a.core_spaceless)
+        a_ref_uniq = ref_freq_a.get(a.ref, 0) <= 4
+        a_st_uniq = street_freq_a.get(a.street_norm, 0) <= 4
         cand_rows: list[list[float]] = []
         cand_bids: list[str] = []
 
@@ -61,7 +69,9 @@ def match_registers(path_a: Path, path_b: Path, out_path: Path) -> tuple[int, fl
             b = recs_b[bi]
             flags = compute_struct_flags(a, b)
 
-            if is_structural_match(flags):
+            ref_uniq = a_ref_uniq and (ref_freq_b.get(b.ref, 0) <= 4)
+            st_uniq = a_st_uniq and (street_freq_b.get(b.street_norm, 0) <= 4)
+            if is_structural_match(flags, ref_unique=ref_uniq, street_unique=st_uniq):
                 pair = (a.record_id, b.record_id)
                 if pair not in seen_pairs:
                     seen_pairs.add(pair)

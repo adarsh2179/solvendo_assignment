@@ -198,9 +198,12 @@ def compute_struct_flags(a: PreppedRecord, b: PreppedRecord):
         year_match = 0.0
         year_conflict = 0.0
 
+    nums_conflict = 1.0 if (a.nums and b.nums and a.nums != b.nums and ref_match == 0.0) else 0.0
+    romans_conflict = 1.0 if (a.romans and b.romans and a.romans != b.romans and ref_match == 0.0) else 0.0
     any_conflict = max(
         legal_conflict, ref_conflict, jur_conflict,
         city_conflict, street_conflict, date_conflict, year_conflict,
+        nums_conflict, romans_conflict,
     )
     return (
         legal_match, legal_conflict,
@@ -214,7 +217,7 @@ def compute_struct_flags(a: PreppedRecord, b: PreppedRecord):
     )
 
 
-def is_structural_match(flags) -> bool:
+def is_structural_match(flags, ref_unique: bool = True, street_unique: bool = True) -> bool:
     """High-precision Regime 1 rule for renamed or missing-name records."""
     (
         _lm, _lc,
@@ -228,9 +231,9 @@ def is_structural_match(flags) -> bool:
     ) = flags
     if any_conflict > 0.0:
         return False
-    if ref_match > 0.0:
+    if ref_match > 0.0 and ref_unique:
         return True
-    if street_match > 0.0 and (date_exact > 0.0 or year_match > 0.0):
+    if street_match > 0.0 and street_unique and (date_exact > 0.0 or year_match > 0.0):
         return True
     return False
 

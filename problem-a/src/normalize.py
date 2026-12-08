@@ -125,18 +125,56 @@ MONTHS = {
     "dec": 12, "december": 12,
 }
 
-_DATE_ISO = re.compile(r"^(\d{4})-(\d{1,2})-(\d{1,2})$")
+_DATE_ISO = re.compile(r"^(\d{4})-(\d{1,2})-(\d{1,2})(?:[T ]\d{1,2}:\d{2}(?::\d{2})?(?:Z|[+-]\d{2}:?\d{2})?)?$")
+_DATE_DOT_ISO = re.compile(r"^(\d{4})\.(\d{1,2})\.(\d{1,2})$")
 _DATE_SLASH = re.compile(r"^(\d{1,2})/(\d{1,2})/(\d{4})$")
-_DATE_TEXT = re.compile(r"^(\d{1,2})\s+([A-Za-z]{3,9})\s+(\d{4})$")
+_DATE_TEXT = re.compile(r"^(\d{1,2})[\s-]+([A-Za-z]{3,9})[\s-]+(\d{4})$")
+_DATE_TEXT_MDY = re.compile(r"^([A-Za-z]{3,9})\s+(\d{1,2}),?\s+(\d{4})$")
 _DATE_YEAR = re.compile(r"^(\d{4})$")
 _HAS_DIGIT = re.compile(r"\d")
 
+_TRANSLIT = str.maketrans({
+    "ß": "ss", "ẞ": "ss",
+    "ø": "o", "Ø": "o",
+    "æ": "ae", "Æ": "ae",
+    "œ": "oe", "Œ": "oe",
+    "ł": "l", "Ł": "l",
+    "đ": "d", "Đ": "d",
+})
+
+_REF_SENTINELS = frozenset({"-", "--", "---", ".", "N/A", "NA", "NONE", "NULL", "NAN", "UNKNOWN", "TBD", "PENDING"})
+_GENERIC_REF_PREFIXES = frozenset({"REG", "REF", "NO", "NUM", "ID", "CRN", "COMP"})
+_CITY_ALIASES = {
+    "nyc": "new york",
+    "ny": "new york",
+    "sf": "san francisco",
+    "sfo": "san francisco",
+    "la": "los angeles",
+    "lax": "los angeles",
+    "hk": "hong kong",
+    "hkg": "hong kong",
+    "sg": "singapore",
+    "sin": "singapore",
+    "bom": "mumbai",
+    "blr": "bengaluru",
+    "del": "delhi",
+    "ldn": "london",
+    "lhr": "london",
+    "dxb": "dubai",
+    "ffm": "frankfurt",
+    "fra": "frankfurt",
+    "cdg": "paris",
+    "par": "paris",
+}
+
 
 def fold_ascii(s: str) -> str:
-    """Fold Unicode accents to plain ASCII and lowercase."""
+    """Fold Latin ligatures/accents while preserving non-Latin script characters."""
     if not s:
         return ""
-    return unicodedata.normalize("NFKD", s).encode("ascii", "ignore").decode("ascii").lower()
+    s = s.translate(_TRANSLIT)
+    decomposed = unicodedata.normalize("NFKD", s)
+    return "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn").lower()
 
 
 def clean_alnum(s: str) -> str:
@@ -146,9 +184,7 @@ def clean_alnum(s: str) -> str:
         return ""
     s = s.replace("&", " and ")
     s = re.sub(r"\bo/s\b", " overseas ", s)
-    # Collapse single-letter dotted acronyms like P.L.C. or G.M.B.H. or B.V.
-    # Replace dots/commas/slashes/hyphens with spaces
-    s = re.sub(r"[^a-z0-9\s]", " ", s)
+    s = re.sub(r"[^\w\s]|_", " ", s)
     return " ".join(s.split())
 
 
@@ -241,9 +277,24 @@ def parse_date(raw_date: str):
             return frozenset(opts), y
         return frozenset(), None
 
+    m = _DATE_DOT_ISO.match(s)
+    if m:
+        y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3))
+        if _valid_ymd(y, mo, d):
+            return frozenset({(y, mo, d)}), y
+        return frozenset(), None
+
     m = _DATE_TEXT.match(s)
     if m:
         d, mon_str, y = int(m.group(1)), m.group(2).lower(), int(m.group(3))
+        mo = MONTHS.get(mon_str)
+        if mo and _valid_ymd(y, mo, d):
+            return frozenset({(y, mo, d)}), y
+        return frozenset(), None
+
+    m = _DATE_TEXT_MDY.match(s)
+    if m:
+        mon_str, d, y = m.group(1).lower(), int(m.group(2)), int(m.group(3))
         mo = MONTHS.get(mon_str)
         if mo and _valid_ymd(y, mo, d):
             return frozenset({(y, mo, d)}), y
@@ -290,6 +341,11 @@ def normalize_location(raw_city: str, raw_addr: str):
         if tail and not _HAS_DIGIT.search(tail):
             city_norm = tail
 
+    if city_norm:
+        city_norm = _CITY_ALIASES.get(city_norm, city_norm)
+        if city_norm.startswith("st "):
+            city_norm = "saint " + city_norm[3:]
+
     city_code3 = ""
     city_full = ""
     if city_norm:
@@ -306,12 +362,23 @@ def normalize_location(raw_city: str, raw_addr: str):
 
 
 def normalize_ref(raw_ref: str) -> str:
-    """Strip leading file prefix letter (A/B) and keep alphanumeric core if present."""
+    """Normalize registry reference while rejecting sentinels and cross-country prefix collisions."""
     s = raw_ref.strip().upper()
-    if not s:
+    if not s or s in _REF_SENTINELS or not any(ch.isalnum() for ch in s):
         return ""
-    if len(s) > 1 and s[0].isalpha() and s[1:].isdigit():
-        return s[1:]
-    # General fallback: strip leading non-digit prefix if digits exist
-    digits = re.sub(r"\D", "", s)
-    return digits if len(digits) >= 4 else s
+    compact = re.sub(r"[^A-Z0-9]", "", s)
+    if not compact or compact in _REF_SENTINELS:
+        return ""
+    if compact.isdigit():
+        return "" if len(set(compact)) <= 1 else compact
+    # Single leading file tag letter + digits (e.g. A38688445 / B-38688445 -> 38688445)
+    m = re.match(r"^([A-Z]+)(\d+)$", compact)
+    if m:
+        prefix, digits = m.group(1), m.group(2)
+        if len(set(digits)) <= 1:
+            return ""
+        if len(prefix) == 1 or prefix in _GENERIC_REF_PREFIXES:
+            return digits
+        # Preserve multi-letter agency/jurisdiction prefixes (e.g. DE123456 vs FR123456)
+        return compact
+    return compact

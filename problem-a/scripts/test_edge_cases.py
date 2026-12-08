@@ -83,6 +83,62 @@ def main():
     got5 = run_case(rows_a5, rows_b5)
     assert got5 == [("A000001", "B000001")], f"Expected [('A000001', 'B000001')], got {got5}"
 
+    # 6. Sentinel registry_ref ("N/A", "0000", "NONE", "-") & cross-country prefix ("DE-123456" vs "FR-123456") must NEVER match
+    got6 = run_case(
+        [
+            {"record_id": f"A{i}", "name": f"Alpha{i} Foods Ltd", "jurisdiction": "", "city": "", "address_line": "", "incorporated": "", "registry_ref": ref}
+            for i, ref in enumerate(["N/A", "NONE", "0000", "-", "NULL", "DE-123456"])
+        ],
+        [
+            {"record_id": f"B{i}", "name": f"Omega{i} Shipping Ltd", "jurisdiction": "", "city": "", "address_line": "", "incorporated": "", "registry_ref": ref}
+            for i, ref in enumerate(["N/A", "NONE", "0000", "-", "NULL", "FR-123456"])
+        ],
+    )
+    assert got6 == [], f"Expected [] on sentinel/cross-registry refs, got {got6}"
+
+    # 7. Registered-agent hub address + same year/date (10 unrelated companies at same office) must NOT match
+    got7 = run_case(
+        [{"record_id": f"A{i}", "name": f"Kestrel{i} Holdings LLC", "jurisdiction": "US", "city": "Wilmington", "address_line": "1209 Orange Street", "incorporated": "2020-01-01", "registry_ref": ""} for i in range(10)],
+        [{"record_id": f"B{i}", "name": f"Narwhal{i} Trading LLC", "jurisdiction": "US", "city": "Wilmington", "address_line": "1209 Orange Street", "incorporated": "2020-01-01", "registry_ref": ""} for i in range(10)],
+    )
+    assert got7 == [], f"Expected [] on shared registered agent hub, got {got7}"
+
+    # 8. European transliteration (ss/o), non-Latin preservation (Cyrillic), city aliases (NYC/SF), and extended date formats
+    got8 = run_case(
+        [
+            {"record_id": "A1", "name": "ООО Технопарк", "jurisdiction": "RU", "city": "", "address_line": "", "incorporated": "", "registry_ref": ""},
+            {"record_id": "A2", "name": "Großhandel Weiß GmbH", "jurisdiction": "DE", "city": "Berlin", "address_line": "", "incorporated": "May 4, 2020", "registry_ref": ""},
+            {"record_id": "A3", "name": "Øresund Vind A/S", "jurisdiction": "DK", "city": "", "address_line": "", "incorporated": "2015", "registry_ref": ""},
+            {"record_id": "A4", "name": "Hudson Quant Partners LLC", "jurisdiction": "US", "city": "NYC", "address_line": "", "incorporated": "2020.06.15", "registry_ref": ""},
+            {"record_id": "A5", "name": '"Smith, John & Partners, S.p.A."', "jurisdiction": "IT", "city": "Milan", "address_line": "", "incorporated": "2012", "registry_ref": ""},
+        ],
+        [
+            {"record_id": "B1", "name": "ООО Альфа", "jurisdiction": "RU", "city": "", "address_line": "", "incorporated": "", "registry_ref": ""},
+            {"record_id": "B2", "name": "Grosshandel Weiss GmbH", "jurisdiction": "DE", "city": "Berlin", "address_line": "", "incorporated": "2020-05-04T00:00:00Z", "registry_ref": ""},
+            {"record_id": "B3", "name": "Oresund Vind AS", "jurisdiction": "DK", "city": "", "address_line": "", "incorporated": "2015", "registry_ref": ""},
+            {"record_id": "B4", "name": "Hudson Quant Partner LLC", "jurisdiction": "US", "city": "New York", "address_line": "", "incorporated": "15-Jun-2020", "registry_ref": ""},
+            {"record_id": "B5", "name": "SMITH JOHN AND PARTNERS SPA", "jurisdiction": "IT", "city": "MIL", "address_line": "", "incorporated": "2012", "registry_ref": ""},
+        ],
+    )
+    assert set(got8) == {("A2", "B2"), ("A3", "B3"), ("A4", "B4"), ("A5", "B5")}, f"Unexpected international/alias matches: {got8}"
+
+    # 9. Corporate siblings / Roman-numeral / numeric differences must NEVER falsely match
+    got9 = run_case(
+        [
+            {"record_id": "A1", "name": "Horizon Bio I Inc", "jurisdiction": "", "city": "", "address_line": "", "incorporated": "", "registry_ref": ""},
+            {"record_id": "A2", "name": "Vortexa100 Robotics Ltd", "jurisdiction": "", "city": "", "address_line": "", "incorporated": "", "registry_ref": ""},
+            {"record_id": "A3", "name": "Tata Steel Limited", "jurisdiction": "IN", "city": "Mumbai", "address_line": "", "incorporated": "1907", "registry_ref": ""},
+            {"record_id": "A4", "name": "Apex Holdings Ltd", "jurisdiction": "GB", "city": "London", "address_line": "", "incorporated": "2015", "registry_ref": ""},
+        ],
+        [
+            {"record_id": "B1", "name": "Horizon Bio II Inc", "jurisdiction": "", "city": "", "address_line": "", "incorporated": "", "registry_ref": ""},
+            {"record_id": "B2", "name": "Vortexa101 Robotics Ltd", "jurisdiction": "", "city": "", "address_line": "", "incorporated": "", "registry_ref": ""},
+            {"record_id": "B3", "name": "Tata Motors Limited", "jurisdiction": "IN", "city": "Mumbai", "address_line": "", "incorporated": "1945", "registry_ref": ""},
+            {"record_id": "B4", "name": "Apex Trading Ltd", "jurisdiction": "GB", "city": "London", "address_line": "", "incorporated": "2015", "registry_ref": ""},
+        ],
+    )
+    assert got9 == [], f"Expected [] on sibling/numeric conflicts, got {got9}"
+
     print("All edge-case tests passed:", sorted(res))
 
 

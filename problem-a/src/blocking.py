@@ -1,6 +1,7 @@
 """Fast, generalizable multi-key blocking for company record linkage."""
 from __future__ import annotations
 
+import re
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 
@@ -10,6 +11,9 @@ from .normalize import (
     normalize_ref,
     parse_date,
 )
+
+_NUM_RE = re.compile(r"\d+")
+_ROMAN_TOKENS = frozenset({"i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x"})
 
 
 @dataclass
@@ -30,6 +34,8 @@ class PreppedRecord:
     year: int | None
     ref: str
     rare_tokens: tuple
+    nums: tuple = ()
+    romans: tuple = ()
 
 
 def prepare_records(rows: list[dict], df_counts: Counter | None = None):
@@ -59,9 +65,12 @@ def prepare_records(rows: list[dict], df_counts: Counter | None = None):
     records = []
     for item in prelim:
         core_tokens = item[3]
+        core_str = item[4]
         # Order tokens by lowest document frequency (rarest brand tokens first)
         rare = tuple(sorted(set(core_tokens), key=lambda t: (df_counts.get(t, 1), -len(t))))
-        records.append(PreppedRecord(*item, rare_tokens=rare))
+        nums = tuple(_NUM_RE.findall(core_str)) if core_str else ()
+        romans = tuple(t for t in core_tokens if t in _ROMAN_TOKENS)
+        records.append(PreppedRecord(*item, rare_tokens=rare, nums=nums, romans=romans))
     return records, df_counts
 
 
@@ -102,6 +111,10 @@ class CandidateBlocker:
         max_tok_df = max(120, int(0.008 * self.n_b))
         # Allow slightly larger brand clusters in typo signatures for concentrated registries
         max_sig_df = max(250, int(0.015 * self.n_b))
+        # Cap degenerate structural buckets (e.g., registered agents or Jan-1 placeholder dates)
+        self.max_ref_bucket = 8
+        self.max_street_bucket = max(15, int(0.0005 * self.n_b))
+        self.max_date_bucket = max(40, int(0.002 * self.n_b))
 
         for b in recs_b:
             bi = b.idx
@@ -158,16 +171,24 @@ class CandidateBlocker:
         aj = a.jur
 
         if a.ref:
-            cands.update(self.by_ref.get(a.ref, ()))
+            b_ref = self.by_ref.get(a.ref)
+            if b_ref and len(b_ref) <= self.max_ref_bucket:
+                cands.update(b_ref)
         if a.street_norm:
-            cands.update(self.by_street.get(a.street_norm, ()))
+            b_st = self.by_street.get(a.street_norm)
+            if b_st and len(b_st) <= self.max_street_bucket:
+                cands.update(b_st)
         if a.dates:
             if aj:
                 for d in a.dates:
-                    cands.update(self.by_jur_date.get((aj, d), ()))
+                    b_jd = self.by_jur_date.get((aj, d))
+                    if b_jd and len(b_jd) <= self.max_date_bucket:
+                        cands.update(b_jd)
             if a.city_code3:
                 for d in a.dates:
-                    cands.update(self.by_city3_date.get((a.city_code3, d), ()))
+                    b_cd = self.by_city3_date.get((a.city_code3, d))
+                    if b_cd and len(b_cd) <= self.max_date_bucket:
+                        cands.update(b_cd)
 
         def add_jur_bucket(idx_jur, idx_all, key):
             if aj:
@@ -212,15 +233,23 @@ class CandidateBlocker:
         a_dates = a.dates
         a_cf = a.city_full
         a_c3 = a.city_code3
+        a_nums = a.nums
+        a_romans = a.romans
         for bi in cands:
             b = recs_b[bi]
             if aj and b.jur and aj != b.jur:
                 continue
             if a_ref and b.ref and a_ref != b.ref:
                 continue
-            if a_legal and b.legal and a_legal != b.legal and not (a_ref and b.ref and a_ref == b.ref):
+            ref_exact = bool(a_ref and b.ref and a_ref == b.ref)
+            if a_legal and b.legal and a_legal != b.legal and not ref_exact:
                 continue
-            exact_key = (a_ref and b.ref and a_ref == b.ref) or (a_sp and b.core_spaceless and a_sp == b.core_spaceless)
+            if not ref_exact:
+                if a_nums and b.nums and a_nums != b.nums:
+                    continue
+                if a_romans and b.romans and a_romans != b.romans:
+                    continue
+            exact_key = ref_exact or (a_sp and b.core_spaceless and a_sp == b.core_spaceless)
             if not exact_key:
                 if a_year and b.year and a_year != b.year:
                     continue

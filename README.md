@@ -36,11 +36,12 @@ solvendo-internship-2026/
 ## Problem A Highlights
 
 - **Zero External Dependencies:** Runs offline on any clean Linux computer using only the Python 3.8+ standard library (`SETUP.md`).
-- **Single-Core Speed:** Matches 50,000 × 50,000 records deterministically in **8.14 seconds** on 1 CPU core (limit: 90s), outputting 30,919 unique pairs.
+- **Single-Core Speed:** Matches 50,000 × 50,000 records deterministically in **9.14 seconds** on 1 CPU core (limit: 90s), outputting 30,919 unique pairs.
 - **5-Fold GroupKFold OOF Score:** Precision `0.9911`, Recall `0.9485`, F1 `0.9693` (matching GBDT parity `0.9699`).
 - **Unseen Adversarial Stress Tests (1 CPU core):**
-  - `25,000 × 25,000` (brand-new brands, cities, industries, legal forms): **5.01s**, `P=0.9740`, `R=0.9648`, `F1=0.9694`.
-  - `50,000 × 50,000` (high-collision unseen entities): **21.00s**, `P=0.9558`, `R=0.9635`, `F1=0.9596`.
+  - `25,000 × 25,000` (brand-new brands, cities, industries, legal forms): **5.20s**, `P=0.9740`, `R=0.9648`, `F1=0.9694`.
+  - `50,000 × 50,000` (high-collision unseen entities): **16.68s**, `P=0.9558`, `R=0.9635`, `F1=0.9596`.
+  - **Adversarial Degenerate Torture Cases (`test_edge_cases.py` + `25k×25k` shared-agent DOS & `20k×20k` empty-meta):** Blocks `N/A`/`0000`/cross-country `registry_ref` traps, registered-agent hub explosions (`25k×25k` in `2.20s`, `0` false positives), European ligatures/Cyrillic, `NYC`/`SF` city aliases, corporate Roman-numeral/numeric siblings, and 100%-empty-metadata registers (`P=1.0000, R=1.0000` in `2.11s`).
 
 ## Problem B Highlights
 
