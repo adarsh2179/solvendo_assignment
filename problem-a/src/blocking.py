@@ -42,16 +42,16 @@ def prepare_records(rows: list[dict], df_counts: Counter | None = None):
         compute_df = False
 
     for idx, r in enumerate(rows):
-        core_tokens, core_str, core_spaceless, full_norm, legal = normalize_name(r["name"])
-        jur = r["jurisdiction"].strip().upper()
-        city_full, city_code3, street_norm = normalize_location(r["city"], r["address_line"])
-        dates, year = parse_date(r["incorporated"])
-        ref = normalize_ref(r["registry_ref"])
+        core_tokens, core_str, core_spaceless, full_norm, legal = normalize_name(r.get("name") or "")
+        jur = (r.get("jurisdiction") or "").strip().upper()
+        city_full, city_code3, street_norm = normalize_location(r.get("city") or "", r.get("address_line") or "")
+        dates, year = parse_date(r.get("incorporated") or "")
+        ref = normalize_ref(r.get("registry_ref") or "")
         if compute_df:
             for t in set(core_tokens):
                 df_counts[t] += 1
         prelim.append((
-            idx, r["record_id"].strip(), r["name"],
+            idx, (r.get("record_id") or "").strip(), r.get("name") or "",
             core_tokens, core_str, core_spaceless, full_norm, legal,
             jur, city_full, city_code3, street_norm, dates, year, ref
         ))
@@ -150,8 +150,10 @@ class CandidateBlocker:
                         self.by_sig_jur[(sig, bj)].append(bi)
                         self.by_sig_all[sig].append(bi)
 
-    def candidates_for(self, a: PreppedRecord, max_bucket: int = 800) -> set[int]:
+    def candidates_for(self, a: PreppedRecord, max_bucket: int | None = None) -> set[int]:
         """Retrieve deduplicated candidate B indices for a single A record."""
+        if max_bucket is None:
+            max_bucket = max(800, int(0.016 * self.n_b))
         cands = set()
         aj = a.jur
 

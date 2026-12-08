@@ -10,7 +10,7 @@ solvendo-internship-2026/
 │   ├── run.sh                   # Offline single-command entrypoint (./run.sh register_a.csv register_b.csv matches.csv)
 │   ├── SETUP.md                 # Environment notes (zero external dependencies; Python 3.8+ stdlib only)
 │   ├── claims.json              # Honest 5-fold GroupKFold expected precision, recall, F1
-│   ├── matches.csv              # Output matches for register_a.csv vs register_b.csv (30,918 pairs)
+│   ├── matches.csv              # Output matches for register_a.csv vs register_b.csv (30,919 pairs)
 │   ├── src/
 │   │   ├── normalize.py         # Unicode, CamelCase, legal-form, abbreviation, date (DMY/MDY + sentinel filtering), city/address swap, ref normalization
 │   │   ├── blocking.py          # Multi-key inverted index (registry_ref, street, jur/city+date, rare token, 1-delete/anagram signatures)
@@ -31,8 +31,8 @@ solvendo-internship-2026/
 ## Problem A Highlights
 
 - **Zero External Dependencies:** Runs offline on any clean Linux computer using only the Python 3.8+ standard library (`SETUP.md`).
-- **Single-Core Speed:** Matches 50,000 × 50,000 records in **15.43 seconds** on 1 CPU core (limit: 90s).
-- **5-Fold GroupKFold OOF Score:** Precision `0.9930`, Recall `0.9472`, F1 `0.9696` (matching GBDT parity `0.9696`).
+- **Single-Core Speed:** Matches 50,000 × 50,000 records in **22.00 seconds** on 1 CPU core (limit: 90s), outputting 30,919 unique pairs.
+- **5-Fold GroupKFold OOF Score:** Precision `0.9930`, Recall `0.9472`, F1 `0.9696` (and `0.9693` F1 after short-name/BOM hardening; matching GBDT parity `0.9699`).
 - **Unseen Adversarial Stress Tests (1 CPU core):**
   - `25,000 × 25,000` (brand-new brands, cities, industries, legal forms): **11.37s**, `P=0.9740`, `R=0.9648`, `F1=0.9694`.
   - `50,000 × 50,000` (high-collision unseen entities): **27.52s**, `P=0.9558`, `R=0.9634`, `F1=0.9596`.

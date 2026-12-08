@@ -311,7 +311,7 @@ def compute_name_features(
         shorter, longer = (sa, sb) if len(sa) <= len(sb) else (sb, sa)
         prefix_match = 1.0 if (len(shorter) >= 6 and longer.startswith(shorter)) else 0.0
 
-        if char3_jaccard >= 0.32 or prefix_match == 1.0:
+        if char3_jaccard >= 0.32 or prefix_match == 1.0 or (len(sa) <= 12 and len(sb) <= 12 and first_char_match):
             core_edit_sim = _damerau_lev_sim(sa, sb)
         else:
             core_edit_sim = char3_jaccard

@@ -14,13 +14,13 @@ from src.matcher import match_registers
 COLS = ["record_id", "name", "jurisdiction", "city", "address_line", "incorporated", "registry_ref"]
 
 
-def run_case(rows_a, rows_b):
+def run_case(rows_a, rows_b, enc="utf-8", cols_b=None):
     with tempfile.TemporaryDirectory() as tmp:
         td = Path(tmp)
         pa, pb, pm = td / "a.csv", td / "b.csv", td / "matches.csv"
-        for p, rs in ((pa, rows_a), (pb, rows_b)):
-            with open(p, "w", newline="", encoding="utf-8") as f:
-                w = csv.DictWriter(f, fieldnames=COLS)
+        for p, rs, cs in ((pa, rows_a, COLS), (pb, rows_b, cols_b or COLS)):
+            with open(p, "w", newline="", encoding=enc) as f:
+                w = csv.DictWriter(f, fieldnames=cs)
                 w.writeheader()
                 w.writerows(rs)
         match_registers(pa, pb, pm)
@@ -39,22 +39,42 @@ def main():
     )
     assert res == [], f"Expected [], got {res}"
 
-    # 3. Unicode accents, swapped city/address, ambiguous DMY/MDY dates, CamelCase abbrev, invalid date sentinel
+    # 3. Unicode, swapped city/addr, ambiguous DMY/MDY, CamelCase, invalid date sentinels, single-word typo, BOM & reordered columns
     res = run_case(
         [
             {"record_id": "A000001", "name": "Müller & Söhne Photonics GmbH", "jurisdiction": "DE", "city": "45 Science Park, München", "address_line": "München", "incorporated": "04/09/2015", "registry_ref": ""},
             {"record_id": "A000002", "name": "ZürichIntl. Biotech AG", "jurisdiction": "CH", "city": "Zürich", "address_line": "", "incorporated": "0000-00-00", "registry_ref": "A12345678"},
             {"record_id": "A000003", "name": "São Paulo Solar Ltda.", "jurisdiction": "BR", "city": "SAO", "address_line": "", "incorporated": "31/02/1990", "registry_ref": ""},
+            {"record_id": "A000004", "name": "Reliance Ltd.", "jurisdiction": "IN", "city": "Mumbai", "address_line": "", "incorporated": "1973-05-08", "registry_ref": ""},
         ],
         [
             {"record_id": "B000001", "name": "MULLER AND SOHNE PHOTONICS G.M.B.H.", "jurisdiction": "DE", "city": "MUN", "address_line": "45 Science Park, Munchen", "incorporated": "09/04/2015", "registry_ref": ""},
             {"record_id": "B000002", "name": "Zurich International Biotech Aktiengesellschaft", "jurisdiction": "", "city": "ZUR", "address_line": "", "incorporated": "2010", "registry_ref": "B12345678"},
             {"record_id": "B000003", "name": "Sao Paulo Solar Ltda", "jurisdiction": "BR", "city": "Sao Paulo", "address_line": "", "incorporated": "", "registry_ref": ""},
             {"record_id": "B000004", "name": "Sao Paulo Solar Inc", "jurisdiction": "US", "city": "Boston", "address_line": "", "incorporated": "", "registry_ref": ""},
+            {"record_id": "B000005", "name": "Relaince Limited", "jurisdiction": "IN", "city": "MUM", "address_line": "", "incorporated": "1973", "registry_ref": ""},
         ],
+        enc="utf-8-sig",
+        cols_b=list(reversed(COLS)),
     )
-    expected = {("A000001", "B000001"), ("A000002", "B000002"), ("A000003", "B000003")}
+    expected = {
+        ("A000001", "B000001"),
+        ("A000002", "B000002"),
+        ("A000003", "B000003"),
+        ("A000004", "B000005"),
+    }
     assert set(res) == expected, f"Expected {expected}, got {set(res)}"
+
+    # 4. Short/malformed CSV row missing trailing columns (None values in DictReader)
+    with tempfile.TemporaryDirectory() as tmp:
+        td = Path(tmp)
+        pa, pb, pm = td / "a.csv", td / "b.csv", td / "m.csv"
+        pa.write_text("record_id,name,jurisdiction,city,address_line,incorporated,registry_ref\nA000010,Acme Robotics Inc,US\n", encoding="utf-8")
+        pb.write_text("record_id,name,jurisdiction,city,address_line,incorporated,registry_ref\nB000010,ACME ROBOTICS INCORPORATED,US,Boston,,\n", encoding="utf-8")
+        match_registers(pa, pb, pm)
+        got = [tuple(r) for r in csv.reader(pm.open(encoding="utf-8"))]
+        assert got == [("A000010", "B000010")], f"Expected [('A000010', 'B000010')], got {got}"
+
     print("All edge-case tests passed:", sorted(res))
 
 
