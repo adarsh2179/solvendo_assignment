@@ -1,6 +1,6 @@
 # Solvendo Internship 2026 — Solutions
 
-Structured repository containing the solution for **Problem A (The Reconciler)** and workspace for **Problem B (The Verifier)**.
+Structured repository containing the solutions for **Problem A (The Reconciler)** and **Problem B (The Verifier)**.
 
 ## Repository Layout
 
@@ -25,7 +25,12 @@ solvendo-internship-2026/
 │   │   └── test_edge_cases.py   # Edge-case unit tests (empty inputs, Unicode, swapped fields, invalid dates)
 │   └── data/                    # Problem A input files & format checker
 └── problem-b/
-    └── data/                    # Problem B claims.json & format checker (next step)
+    ├── answers.json             # 30 primary-source-verified verdicts with calibrated probabilities
+    ├── claims_check.json        # Expected correct count and 3-class Brier score calibration
+    ├── scripts/
+    │   ├── verify_primary_sources.py # Reproducible live verifier for cited official portals and treaty PDFs
+    │   └── score_calibration.py      # 3-class Brier calculator, sensitivity check, and claims_check.json builder
+    └── data/                    # Problem B claims.json & format checker
 ```
 
 ## Problem A Highlights
@@ -36,3 +41,10 @@ solvendo-internship-2026/
 - **Unseen Adversarial Stress Tests (1 CPU core):**
   - `25,000 × 25,000` (brand-new brands, cities, industries, legal forms): **5.01s**, `P=0.9740`, `R=0.9648`, `F1=0.9694`.
   - `50,000 × 50,000` (high-collision unseen entities): **21.00s**, `P=0.9558`, `R=0.9635`, `F1=0.9596`.
+
+## Problem B Highlights
+
+- **Strict Primary-Document Verification:** All 30 claims in `problem-b/data/claims.json` (`as_of: 2026-12-04`) were checked directly against primary official sources (UNTC depositary tables and footnotes, treaty PDFs `A/CONF.232/2023/4` and `RS-Eng.pdf`, NATO Member Countries, WTO official membership and accession pages, and UN budget/conference records `A/80/400`, `A/80/7/Add.9`, `A/81/6(Sect.8)`, `A/81/7`, `A/CONF.232/2023/5`, `A/CONF.232/2022/4`, `A/CONF.232/2018/2`, and UNODA TPNW Review Conference portals) rather than secondary news articles.
+- **Verdict Breakdown:** `12` `supported`, `12` `contradicted`, and `6` `unverifiable`.
+- **Honest 3-Class Brier Calibration (`problem-b/claims_check.json`):** Probabilities range from `0.72` to `0.99` (mean `0.9560`), yielding **expected_correct = `28.68 / 30`** and **expected_brier = `0.0793`** (all-correct Brier `0.0087`), hedging partial-record edge cases (`c-18`, `c-29`, `c-09`) rather than betting naive `1.0`s.
+- **Reproducible Audit Scripts:** Run `problem-b/scripts/verify_primary_sources.py` for live HTTP 200 and primary-assertion checks, `problem-b/scripts/score_calibration.py` for 3-class Brier calculations, and `problem-b/data/check_format.py` for format validation.

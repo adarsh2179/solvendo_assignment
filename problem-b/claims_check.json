@@ -1,0 +1,5 @@
+{
+  "expected_correct": 28.68,
+  "expected_brier": 0.0793,
+  "how_you_measured": "Each of the 30 claims was audited as of 2026-12-04 against primary official records (UNTC depositary tables and footnotes for BBNJ, ATT, TPNW, Rome Statute, and Paris Agreement; verbatim treaty PDFs A/CONF.232/2023/4 and RS-Eng.pdf; NATO Member Countries; WTO official accession records and countrylib.js; and UN Official Document System budget and conference records A/80/400, A/80/7/Add.9, A/81/6(Sect.8), A/81/7, A/CONF.232/2023/5, A/CONF.232/2018/2, and UNODA TPNW RevCon filings). Probabilities c_i in [0.72, 0.99] were assigned by evidentiary tier rather than setting 1.0: 0.99 for immutable verbatim treaty text or fixed founding/entry dates, 0.97-0.98 for live depositary or WTO tables checked against 2026-12-04 cutoffs, 0.88-0.94 for clear closed/non-public claims and textual attribution nuances (c-09), and 0.72-0.80 for partial-record edge cases (c-18, c-29). Summing c_i gives expected_correct = 28.68/30, and averaging the proper 3-class Brier expectation E[Brier_i] = (1 - c_i)*(3*c_i + 1)/2 gives expected_brier = 0.0793 (best-case 30/30 Brier = 0.0087)."
+}
