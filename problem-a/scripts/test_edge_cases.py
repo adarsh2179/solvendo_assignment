@@ -75,6 +75,14 @@ def main():
         got = [tuple(r) for r in csv.reader(pm.open(encoding="utf-8"))]
         assert got == [("A000010", "B000010")], f"Expected [('A000010', 'B000010')], got {got}"
 
+    # 5. 2-char acronym brand ("3M") with high-frequency industry distractors (>150 "Healthcare" rows)
+    rows_a5 = [{"record_id": "A000001", "name": "3M Healthcare Co., Ltd.", "jurisdiction": "KR", "city": "Seoul", "address_line": "", "incorporated": "2000", "registry_ref": ""}]
+    rows_b5 = [{"record_id": "B000001", "name": "3M Healhtcare Co Ltd", "jurisdiction": "KR", "city": "SEO", "address_line": "", "incorporated": "2000", "registry_ref": ""}]
+    for i in range(2, 202):
+        rows_b5.append({"record_id": f"B{i:06d}", "name": f"Zenith{i} Healthcare Co Ltd", "jurisdiction": "KR", "city": "Seoul", "address_line": "", "incorporated": "2005", "registry_ref": ""})
+    got5 = run_case(rows_a5, rows_b5)
+    assert got5 == [("A000001", "B000001")], f"Expected [('A000001', 'B000001')], got {got5}"
+
     print("All edge-case tests passed:", sorted(res))
 
 

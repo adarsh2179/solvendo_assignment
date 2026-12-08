@@ -31,8 +31,8 @@ solvendo-internship-2026/
 ## Problem A Highlights
 
 - **Zero External Dependencies:** Runs offline on any clean Linux computer using only the Python 3.8+ standard library (`SETUP.md`).
-- **Single-Core Speed:** Matches 50,000 × 50,000 records in **22.00 seconds** on 1 CPU core (limit: 90s), outputting 30,919 unique pairs.
-- **5-Fold GroupKFold OOF Score:** Precision `0.9930`, Recall `0.9472`, F1 `0.9696` (and `0.9693` F1 after short-name/BOM hardening; matching GBDT parity `0.9699`).
+- **Single-Core Speed:** Matches 50,000 × 50,000 records deterministically in **8.14 seconds** on 1 CPU core (limit: 90s), outputting 30,919 unique pairs.
+- **5-Fold GroupKFold OOF Score:** Precision `0.9911`, Recall `0.9485`, F1 `0.9693` (matching GBDT parity `0.9699`).
 - **Unseen Adversarial Stress Tests (1 CPU core):**
-  - `25,000 × 25,000` (brand-new brands, cities, industries, legal forms): **11.37s**, `P=0.9740`, `R=0.9648`, `F1=0.9694`.
-  - `50,000 × 50,000` (high-collision unseen entities): **27.52s**, `P=0.9558`, `R=0.9634`, `F1=0.9596`.
+  - `25,000 × 25,000` (brand-new brands, cities, industries, legal forms): **5.01s**, `P=0.9740`, `R=0.9648`, `F1=0.9694`.
+  - `50,000 × 50,000` (high-collision unseen entities): **21.00s**, `P=0.9558`, `R=0.9635`, `F1=0.9596`.

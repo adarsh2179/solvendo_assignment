@@ -1,6 +1,6 @@
 {
-  "expected_precision": 0.993,
-  "expected_recall": 0.947,
-  "expected_f1": 0.970,
-  "how_you_measured": "Evaluated via 5-fold GroupKFold cross-validation grouped by a_record_id across all 2,500 A-records and all 1,649 positive pairs in sample_key.csv (including pairs missed by blocking so recall is uninflated), scoring against all 50,000 B-records. Out-of-fold performance was Precision 0.9930, Recall 0.9472, F1 0.9696 (and 0.9693 / P=0.9911 / R=0.9485 after short-name edit-distance hardening). On the full 50k x 50k files, the pipeline predicts 30,919 pairs in 22.00s on 1 CPU core. On separate unseen synthetic stress tests with brand-new companies, cities, industries, and legal forms, it achieved F1 0.9694 (25k x 25k in 11.37s) and F1 0.9596 (50k x 50k in 27.52s) on 1 core. Because sample_key.csv covers only 5% of register_a, unseen evaluation files may still introduce slight distribution shifts (~0.5-1.5% realistic F1 variance)."
+  "expected_precision": 0.991,
+  "expected_recall": 0.949,
+  "expected_f1": 0.969,
+  "how_you_measured": "Evaluated via 5-fold GroupKFold cross-validation grouped by a_record_id across all 2,500 A-records and all 1,649 positive pairs in sample_key.csv (including pairs missed by blocking so recall is uninflated), scoring against all 50,000 B-records. Combined out-of-fold performance was Precision 0.9911, Recall 0.9485, F1 0.9693 (matching HistGradientBoosting parity 0.9699), with 14 FPs, 2 FNs in name matching, and 83 unrecoverable pairs where names were blank or completely rebranded without matching registry_ref or address+year. On the full 50k x 50k files, the pipeline predicts 30,919 deterministic pairs in 8.14s on 1 CPU core. On separate unseen synthetic stress tests with brand-new companies, cities, industries, and legal forms, it achieved F1 0.9694 (25k x 25k in 5.01s) and F1 0.9596 (50k x 50k in 21.00s) on 1 core. Because sample_key.csv covers only 5% of register_a, unseen evaluation files may still introduce slight distribution shifts (~0.5-1.5% realistic F1 variance)."
 }

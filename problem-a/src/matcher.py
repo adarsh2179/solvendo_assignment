@@ -57,7 +57,7 @@ def match_registers(path_a: Path, path_b: Path, out_path: Path) -> tuple[int, fl
         cand_rows: list[list[float]] = []
         cand_bids: list[str] = []
 
-        for bi in cands:
+        for bi in sorted(cands):
             b = recs_b[bi]
             flags = compute_struct_flags(a, b)
 

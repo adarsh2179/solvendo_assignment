@@ -100,8 +100,8 @@ class CandidateBlocker:
         # Dynamic DF threshold: skip super-generic words like "national", "industries"
         # Brand words appear ~0.25-0.4% of corpus; industry/modifier words appear >2%.
         max_tok_df = max(120, int(0.008 * self.n_b))
-        # Slightly tighter threshold for deletion signatures to prevent bucket blowup
-        max_sig_df = max(100, int(0.006 * self.n_b))
+        # Allow slightly larger brand clusters in typo signatures for concentrated registries
+        max_sig_df = max(250, int(0.015 * self.n_b))
 
         for b in recs_b:
             bi = b.idx
@@ -122,10 +122,10 @@ class CandidateBlocker:
                 self.by_exact_spaceless[(b.core_spaceless, bj)].append(bi)
                 self.by_exact_spaceless_all[b.core_spaceless].append(bi)
 
-            # Index up to 2 rarest distinctive tokens per record
+            # Index up to 2 rarest distinctive tokens per record (supports 2-char acronyms like GE, 3M)
             indexed_rare = 0
             for t in b.rare_tokens:
-                if len(t) >= 3 and df_b.get(t, 0) <= max_tok_df:
+                if len(t) >= 2 and df_b.get(t, 0) <= max_tok_df:
                     self.by_tok_jur[(t, bj)].append(bi)
                     self.by_tok_all[t].append(bi)
                     indexed_rare += 1
@@ -134,7 +134,7 @@ class CandidateBlocker:
             # Fallback if all tokens were frequent (e.g. "National Foods"): index rarest 1 anyway
             if indexed_rare == 0 and b.rare_tokens:
                 t0 = b.rare_tokens[0]
-                if len(t0) >= 3:
+                if len(t0) >= 2:
                     self.by_tok_jur[(t0, bj)].append(bi)
                     self.by_tok_all[t0].append(bi)
 
@@ -186,7 +186,7 @@ class CandidateBlocker:
             add_jur_bucket(self.by_exact_spaceless, self.by_exact_spaceless_all, a.core_spaceless)
 
         for t in a.rare_tokens[:2]:
-            if len(t) >= 3:
+            if len(t) >= 2:
                 add_jur_bucket(self.by_tok_jur, self.by_tok_all, t)
 
         sig_tokens = []
